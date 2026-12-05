@@ -17,3 +17,5 @@ pc/*.ico
 pc/PCLink-Windows/
 pc/PCLink-Windows.zip
 *.exe
+!downloads/*.apk
+!downloads/*.exe

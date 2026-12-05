@@ -10,6 +10,10 @@ It has two parts:
 | Laptop companion | `pc-windows/` | `PCLink.exe` (Go, no install needed) that sits in the Windows system tray, receives the phone's commands and carries them out. It adds a **PC Link** Start menu entry and starts with Windows. |
 | Python companion | `pc/` | Same companion in Python (reference/dev version, plus `setup_windows.ps1`). |
 
+## Download
+
+Ready-to-install files are in [`downloads/`](downloads/): **PCLink.apk** (phone) and **PCLink.exe** (laptop).
+
 ## Setup
 
 1. **Laptop:** put `PCLink.exe` somewhere permanent (e.g. `E:\PCLink`). Get it from the latest release, the *Actions* artifacts, or build it: `cd pc-windows && GOOS=windows go build -ldflags "-H windowsgui" -o PCLink.exe .`
