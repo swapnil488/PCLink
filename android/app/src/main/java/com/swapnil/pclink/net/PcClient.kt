@@ -21,7 +21,7 @@ class PcApiException(message: String, val code: Int = 0) : Exception(message)
  */
 object PcClient {
     const val DEFAULT_PORT = 47821
-    private const val TIMEOUT_MS = 4000
+    private const val TIMEOUT_MS = 6000
     private val random = SecureRandom()
 
     suspend fun pair(host: String, port: Int, pin: String, phoneName: String): PcDevice =

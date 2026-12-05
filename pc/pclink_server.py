@@ -212,13 +212,16 @@ def local_ip() -> str:
         s.close()
 
 
-_mac_cache = {"t": 0.0, "macs": []}
+_mac_cache = {"t": 0.0, "macs": [], "refreshing": False}
+_mac_lock = threading.Lock()
 
 
-def mac_addresses() -> list:
-    """MACs of the physical network adapters (Ethernet + Wi-Fi) for Wake-on-LAN."""
-    if time.time() - _mac_cache["t"] < 600 and _mac_cache["macs"]:
-        return _mac_cache["macs"]
+def _fallback_mac() -> list:
+    node = uuid.getnode()
+    return [":".join(f"{(node >> s) & 0xFF:02X}" for s in range(40, -1, -8))]
+
+
+def _read_macs() -> list:
     macs = []
     if IS_WINDOWS:
         try:
@@ -226,7 +229,7 @@ def mac_addresses() -> list:
                 ["powershell", "-NoProfile", "-NonInteractive", "-Command",
                  "Get-NetAdapter -Physical | Select-Object Name,InterfaceDescription,"
                  "MacAddress,Status,MediaType | ConvertTo-Json -Compress"],
-                capture_output=True, text=True, timeout=15, creationflags=CREATE_NO_WINDOW,
+                capture_output=True, text=True, timeout=30, creationflags=CREATE_NO_WINDOW,
             ).stdout.strip()
             data = json.loads(out) if out else []
             if isinstance(data, dict):
@@ -239,11 +242,29 @@ def mac_addresses() -> list:
                     macs.append(mac)
         except Exception:
             log.exception("Could not list network adapters")
-    if not macs:
-        node = uuid.getnode()
-        macs.append(":".join(f"{(node >> s) & 0xFF:02X}" for s in range(40, -1, -8)))
-    _mac_cache.update(t=time.time(), macs=macs)
-    return macs
+    return macs or _fallback_mac()
+
+
+def refresh_macs():
+    """Reads adapter MACs (slow on Windows: starts PowerShell). Runs in background."""
+    with _mac_lock:
+        if _mac_cache["refreshing"]:
+            return
+        _mac_cache["refreshing"] = True
+    try:
+        macs = _read_macs()
+        _mac_cache.update(t=time.time(), macs=macs)
+        log.info("Network adapters for Wake-on-LAN: %s", ", ".join(macs))
+    finally:
+        _mac_cache["refreshing"] = False
+
+
+def mac_addresses() -> list:
+    """MACs of the physical network adapters (Ethernet + Wi-Fi) for Wake-on-LAN.
+    Never blocks a request: returns the cached list and refreshes it in the background."""
+    if time.time() - _mac_cache["t"] > 600:
+        threading.Thread(target=refresh_macs, daemon=True).start()
+    return _mac_cache["macs"] or _fallback_mac()
 
 
 # --------------------------------------------------------------------------- #
@@ -610,6 +631,7 @@ def start_servers(app: App):
     app.httpd.daemon_threads = True
     threading.Thread(target=app.httpd.serve_forever, name="http", daemon=True).start()
     threading.Thread(target=discovery_loop, args=(app,), name="discovery", daemon=True).start()
+    threading.Thread(target=refresh_macs, name="macs", daemon=True).start()
     log.info("Listening on %s:%d (discovery UDP %d)", local_ip(), app.port, DISCOVERY_PORT)
 
 
