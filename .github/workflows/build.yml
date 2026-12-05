@@ -32,34 +32,30 @@ jobs:
           path: android/PCLink.apk
 
   windows:
-    name: Windows companion
-    runs-on: windows-latest
+    name: Windows companion (PCLink.exe)
+    runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: pc
+        working-directory: pc-windows
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-go@v5
         with:
-          python-version: "3.12"
-      - name: Install
-        run: pip install -r requirements.txt pyinstaller
-      - name: Test API and Windows calls
-        run: python tests/test_api.py
+          go-version: "1.24"
+      - name: Test (Linux build, dry run)
+        run: go vet ./... && GOOS=windows go vet ./...
       - name: Build PCLink.exe
         run: |
-          python -c "import pclink_server as s; s.make_icon_image().save('pclink.ico', sizes=[(16,16),(32,32),(48,48),(64,64)])"
-          pyinstaller --noconfirm --onefile --windowed --name PCLink --icon pclink.ico --hidden-import pystray._win32 pclink_server.py
-      - name: Package
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force PCLink-Windows | Out-Null
-          Copy-Item dist/PCLink.exe, setup_windows.bat, setup_windows.ps1 PCLink-Windows/
-          Compress-Archive -Path PCLink-Windows/* -DestinationPath PCLink-Windows.zip -Force
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w" -o PCLink.exe .
+          mkdir -p PCLink-Windows
+          cp PCLink.exe ../pc/setup_windows.bat ../pc/setup_windows.ps1 PCLink-Windows/
+          cd PCLink-Windows && zip -r ../PCLink-Windows.zip .
       - uses: actions/upload-artifact@v4
         with:
           name: PCLink-windows
-          path: pc/PCLink-Windows.zip
+          path: |
+            pc-windows/PCLink.exe
+            pc-windows/PCLink-Windows.zip
 
   release:
     name: Publish release
@@ -77,4 +73,5 @@ jobs:
         with:
           files: |
             dist/PCLink.apk
+            dist/PCLink.exe
             dist/PCLink-Windows.zip

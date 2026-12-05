@@ -16,3 +16,4 @@ pc/*.spec
 pc/*.ico
 pc/PCLink-Windows/
 pc/PCLink-Windows.zip
+*.exe

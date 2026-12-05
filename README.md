@@ -7,11 +7,12 @@ It has two parts:
 | Part | Folder | What it is |
 |---|---|---|
 | Android app | `android/` | Kotlin + Jetpack Compose app. Finds the laptop on your Wi-Fi, pairs with a PIN, sends commands, and sends Wake-on-LAN packets. |
-| Laptop companion | `pc/` | Small Python program in the Windows system tray (`PCLink.exe`). It receives the phone's commands and carries them out. |
+| Laptop companion | `pc-windows/` | `PCLink.exe` (Go, no install needed) that sits in the Windows system tray, receives the phone's commands and carries them out. It adds a **PC Link** Start menu entry and starts with Windows. |
+| Python companion | `pc/` | Same companion in Python (reference/dev version, plus `setup_windows.ps1`). |
 
 ## Setup
 
-1. **Laptop:** download `PCLink-Windows.zip` from the latest GitHub release (or the *Actions* run artifacts) and unzip it somewhere permanent, e.g. `E:\PCLink`.
+1. **Laptop:** put `PCLink.exe` somewhere permanent (e.g. `E:\PCLink`). Get it from the latest release, the *Actions* artifacts, or build it: `cd pc-windows && GOOS=windows go build -ldflags "-H windowsgui" -o PCLink.exe .`
 2. Run **`setup_windows.bat`** once and click *Yes* on the admin prompt. It:
    - opens the firewall for PC Link (TCP 47821, UDP 47820) on private networks
    - offers to mark your home Wi-Fi as *Private* (Windows blocks it on *Public* networks)
