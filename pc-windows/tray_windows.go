@@ -60,6 +60,8 @@ func onTrayReady(a *App) {
 	mInfo.Disable()
 	mCount := systray.AddMenuItem(fmt.Sprintf("Paired phones: %d", a.cfg.Count()), "")
 	mCount.Disable()
+	mRelay := systray.AddMenuItem(a.relay.Describe(), "")
+	mRelay.Disable()
 	systray.AddSeparator()
 	mPair := systray.AddMenuItem("Pair a new phone (show PIN)", "")
 	mUnpair := systray.AddMenuItem("Remove all paired phones", "")
@@ -97,6 +99,7 @@ func onTrayReady(a *App) {
 			case <-t.C:
 				mInfo.SetTitle(fmt.Sprintf("%s - %s", appName, localIP()))
 				mCount.SetTitle(fmt.Sprintf("Paired phones: %d", a.cfg.Count()))
+				mRelay.SetTitle(a.relay.Describe())
 			}
 		}
 	}()

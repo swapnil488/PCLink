@@ -14,6 +14,8 @@ import com.swapnil.pclink.net.Discovery
 import com.swapnil.pclink.net.DiscoveredPc
 import com.swapnil.pclink.net.PcApiException
 import com.swapnil.pclink.net.PcClient
+import com.swapnil.pclink.net.RelaySkippedException
+import com.swapnil.pclink.net.Route
 import com.swapnil.pclink.net.WakeOnLan
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -35,6 +37,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var lastError by mutableStateOf<String?>(null)
         private set
+    /** How the PC was last reached: local network or the internet relay. */
+    var route by mutableStateOf<Route?>(null)
+        private set
     var scanning by mutableStateOf(false)
         private set
     var discovered by mutableStateOf<List<DiscoveredPc>>(emptyList())
@@ -55,6 +60,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var pollJob: Job? = null
     private var failures = 0
     private var lastRediscover = 0L
+    private var lastRelayStatusAt = 0L
 
     init {
         if (devices.size == 1) selectedId = devices.first().pcId
@@ -67,7 +73,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         status = null
         online = null
         lastError = null
+        route = null
         failures = 0
+        lastRelayStatusAt = 0L
     }
 
     // ---- status polling ----------------------------------------------------
@@ -76,7 +84,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         pollJob = viewModelScope.launch {
             while (isActive) {
                 refreshStatus()
-                delay(if (online == true) 3000L else 2000L)
+                delay(3000L)
             }
         }
     }
@@ -86,34 +94,60 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         pollJob = null
     }
 
-    private suspend fun refreshStatus() {
+    /** Re-check now, using the internet relay if needed. */
+    fun refreshNow() {
+        viewModelScope.launch { refreshStatus(force = true) }
+    }
+
+    /**
+     * The local network is checked every few seconds (free). The internet relay has a
+     * daily message limit, so over the internet the status is refreshed only every
+     * 1-2 minutes, after commands, or when you tap refresh.
+     */
+    private suspend fun refreshStatus(force: Boolean = false) {
         val dev = selected ?: return
+        val now = System.currentTimeMillis()
+        val relayEvery = if (online == true && route == Route.INTERNET) 120_000L else 60_000L
+        val allowRelay = force || now - lastRelayStatusAt > relayEvery
         try {
-            val s = PcClient.status(dev)
+            val s = PcClient.status(dev, allowRelay)
+            if (s.route == Route.INTERNET) lastRelayStatusAt = now
             status = s
+            route = s.route
             online = true
             lastError = null
             failures = 0
             val macs = if (s.macs.isNotEmpty()) s.macs else dev.macs
-            if (macs != dev.macs || s.name != dev.name) {
-                update(dev.copy(macs = macs, name = s.name))
+            val relayUrl = s.relayUrl.ifBlank { dev.relayUrl }
+            if (macs != dev.macs || s.name != dev.name || relayUrl != dev.relayUrl) {
+                update(dev.copy(macs = macs, name = s.name, relayUrl = relayUrl))
             }
+        } catch (e: RelaySkippedException) {
+            // Not on the same network; saving the relay's quota until the next check.
+            if (route != Route.INTERNET) markUnreachable(dev)
         } catch (e: PcApiException) {
             // The PC answered, but refused (e.g. this phone was unpaired on the PC).
+            if (allowRelay) lastRelayStatusAt = now
             online = true
             status = null
             lastError = e.message
         } catch (e: Exception) {
-            failures++
-            if (failures >= 2) {
-                online = false
-                status = null
-            }
-            val now = System.currentTimeMillis()
-            if (failures >= 2 && now - lastRediscover > 20_000) {
-                lastRediscover = now
-                rediscover(dev)
-            }
+            if (allowRelay) lastRelayStatusAt = now
+            markUnreachable(dev, immediately = allowRelay)
+        }
+    }
+
+    private suspend fun markUnreachable(dev: PcDevice, immediately: Boolean = false) {
+        failures++
+        if (failures >= 2 || immediately) {
+            online = false
+            status = null
+            route = null
+        }
+        val now = System.currentTimeMillis()
+        if (failures >= 2 && now - lastRediscover > 20_000) {
+            lastRediscover = now
+            rediscover(dev)
         }
     }
 
@@ -201,11 +235,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         busyAction = action
         viewModelScope.launch {
             try {
-                val reply = PcClient.command(dev, action, delaySec, force)
+                val (reply, via) = PcClient.command(dev, action, delaySec, force)
+                route = via
+                online = true
                 messages.tryEmit(doneMessage(action, delaySec, reply))
                 if (action in GOES_OFFLINE) {
                     delay(4000)
-                    refreshStatus()
+                    refreshStatus(force = true)
                 }
             } catch (e: PcApiException) {
                 messages.tryEmit(e.message ?: "The PC refused the command")
@@ -229,8 +265,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val sent = WakeOnLan.wake(getApplication<Application>(), dev.macs, dev.host)
                 messages.tryEmit(
-                    if (sent > 0) "Wake signal sent. The PC should be back in a few seconds."
-                    else "Couldn't send the wake signal. Are you on the same Wi-Fi?"
+                    if (sent > 0) "Wake signal sent. If the phone is on the same network as the PC, it should be back in a few seconds."
+                    else "Couldn't send the wake signal. Wake only works on the same network as the PC."
                 )
                 failures = 0
             } finally {

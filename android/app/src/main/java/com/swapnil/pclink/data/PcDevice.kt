@@ -1,6 +1,8 @@
 package com.swapnil.pclink.data
 
 import android.content.Context
+import com.swapnil.pclink.net.Relay
+import com.swapnil.pclink.net.Route
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -13,6 +15,7 @@ data class PcDevice(
     val deviceId: String,
     val token: String,
     val macs: List<String>,
+    val relayUrl: String = Relay.DEFAULT_URL,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("pcId", pcId)
@@ -22,6 +25,7 @@ data class PcDevice(
         put("deviceId", deviceId)
         put("token", token)
         put("macs", JSONArray(macs))
+        put("relayUrl", relayUrl)
     }
 
     companion object {
@@ -35,6 +39,7 @@ data class PcDevice(
                 deviceId = o.getString("deviceId"),
                 token = o.getString("token"),
                 macs = (0 until arr.length()).map { arr.getString(it) },
+                relayUrl = o.optString("relayUrl", Relay.DEFAULT_URL),
             )
         }
     }
@@ -48,6 +53,8 @@ data class PcStatus(
     val charging: Boolean,
     val uptimeSec: Long,
     val macs: List<String>,
+    val relayUrl: String,
+    val route: Route,
 )
 
 /** Stores paired PCs in SharedPreferences. */

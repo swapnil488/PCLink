@@ -27,6 +27,16 @@ Ready-to-install files are in [`downloads/`](downloads/): **PCLink.apk** (phone)
 
 To pair another phone later, right-click the tray icon and choose **Pair a new phone (show PIN)**.
 
+## Using it from anywhere (different networks)
+
+At home the phone talks to the laptop directly over Wi-Fi. When they're on different networks (mobile data, college Wi-Fi, etc.) the app switches by itself to an **internet relay**: both the phone and `PCLink.exe` connect out to the free public [ntfy](https://ntfy.sh) server, so nothing needs to be opened on your router.
+
+- Pair once on the same Wi-Fi. After that it works from anywhere.
+- Messages are end-to-end encrypted (AES-256-GCM) and signed with your phone's pairing key. The relay only ever sees random topic names and encrypted text, and can't read, fake or replay commands.
+- ntfy.sh's free tier allows about **250 messages per day** per network. Each button press or status check over the internet uses one, so the app refreshes the status every 1–2 minutes over the internet (every 3 s at home). Tap ⟳ to refresh right away.
+- **Wake up doesn't work over the internet**: a sleeping laptop isn't connected to anything, and Wake-on-LAN packets only travel on the local network. Waking it remotely needs a small always-on device at home (e.g. an ESP32) that forwards the wake signal.
+- To use your own ntfy server instead, add `"relay_url": "https://your-server"` to `%APPDATA%\PCLink\config.json`; the phone picks it up automatically.
+
 ## What each button does on Windows
 
 | Button | How it is done |

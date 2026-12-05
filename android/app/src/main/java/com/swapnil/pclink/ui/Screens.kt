@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
@@ -87,6 +88,7 @@ import com.swapnil.pclink.data.PcDevice
 import com.swapnil.pclink.data.PcStatus
 import com.swapnil.pclink.net.DiscoveredPc
 import com.swapnil.pclink.net.PcClient
+import com.swapnil.pclink.net.Route
 import kotlinx.coroutines.flow.collectLatest
 
 @Composable
@@ -321,6 +323,9 @@ private fun ControlScreen(vm: AppViewModel, device: PcDevice, snackbar: Snackbar
                     }
                 },
                 actions = {
+                    IconButton(onClick = { vm.refreshNow() }) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
+                    }
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "More")
                     }
@@ -346,7 +351,7 @@ private fun ControlScreen(vm: AppViewModel, device: PcDevice, snackbar: Snackbar
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            StatusCard(device, vm.status, online, vm.lastError)
+            StatusCard(device, vm.status, online, vm.lastError, vm.route)
 
             if (online == false) {
                 Button(
@@ -420,7 +425,7 @@ private fun ControlScreen(vm: AppViewModel, device: PcDevice, snackbar: Snackbar
 }
 
 @Composable
-private fun StatusCard(device: PcDevice, status: PcStatus?, online: Boolean?, error: String?) {
+private fun StatusCard(device: PcDevice, status: PcStatus?, online: Boolean?, error: String?, route: Route?) {
     val dotColor = when (online) {
         true -> if (error == null) Color(0xFF16A34A) else Color(0xFFF59E0B)
         false -> Color(0xFFDC2626)
@@ -442,8 +447,9 @@ private fun StatusCard(device: PcDevice, status: PcStatus?, online: Boolean?, er
             }
             val line = when {
                 error != null -> error
-                online == true -> "Connected · ${status?.ip ?: device.host}"
-                online == false -> "Not reachable: asleep, off, or on another network"
+                online == true && route == Route.INTERNET -> "Connected over the internet"
+                online == true -> "Connected on the same network · ${status?.ip ?: device.host}"
+                online == false -> "Not reachable: asleep, off, or not connected to the internet"
                 else -> "Connecting to ${device.host}…"
             }
             Text(

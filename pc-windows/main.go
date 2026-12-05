@@ -35,7 +35,7 @@ import (
 
 const (
 	appName         = "PC Link"
-	appVersion      = "1.1.0"
+	appVersion      = "1.2.0"
 	defaultHTTPPort = 47821
 	discoveryMagic  = "PCLINK_DISCOVER"
 	pairingWindow   = 5 * time.Minute
@@ -142,6 +142,7 @@ type Config struct {
 	PcID                 string             `json:"pc_id"`
 	Devices              map[string]*Device `json:"devices"`
 	AutostartInitialized bool               `json:"autostart_initialized"`
+	RelayURL             string             `json:"relay_url,omitempty"`
 }
 
 func loadConfig() *Config {
@@ -329,6 +330,8 @@ type App struct {
 	notify  func(title, msg string)
 	httpSrv *http.Server
 	udp     *net.UDPConn
+	relay   relayState
+	noRelay bool
 }
 
 func newApp(act Actions, port int) *App {
@@ -402,14 +405,15 @@ func (a *App) status() map[string]any {
 		battery = b
 	}
 	return map[string]any{
-		"name":     a.pcName,
-		"id":       a.cfg.PcID,
-		"version":  appVersion,
-		"ip":       localIP(),
-		"battery":  battery,
-		"uptime_s": a.act.UptimeS(),
-		"macs":     a.act.MACs(),
-		"actions":  actionsList,
+		"name":      a.pcName,
+		"id":        a.cfg.PcID,
+		"version":   appVersion,
+		"ip":        localIP(),
+		"battery":   battery,
+		"uptime_s":  a.act.UptimeS(),
+		"macs":      a.act.MACs(),
+		"actions":   actionsList,
+		"relay_url": a.relayBase(),
 	}
 }
 
@@ -506,6 +510,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{
 			"device_id": devID, "token": token, "pc_id": a.cfg.PcID,
 			"pc_name": a.pcName, "port": a.port, "macs": a.act.MACs(),
+			"relay_url": a.relayBase(),
 		})
 	case r.Method == http.MethodPost && path == "/unpair":
 		devID, dev, ae := a.auth(r, body)
@@ -589,6 +594,9 @@ func (a *App) Start() error {
 	a.httpSrv = &http.Server{Handler: a, ReadHeaderTimeout: 10 * time.Second}
 	go a.httpSrv.Serve(ln)
 	go a.discoveryLoop()
+	if !a.noRelay {
+		go a.relayLoop()
+	}
 	log.Printf("%s %s listening on %s:%d (discovery UDP %d); %s",
 		appName, appVersion, localIP(), a.port, discoveryPort, a.act.Describe())
 	return nil
@@ -618,6 +626,7 @@ func main() {
 	flag.IntVar(&discoveryPort, "discovery-port", discoveryPort, "UDP discovery port")
 	dryRun := flag.Bool("dry-run", false, "log actions instead of running them")
 	autostart := flag.String("autostart", "", "on/off: start with Windows")
+	noRelay := flag.Bool("no-relay", false, "disable access over the internet")
 	flag.Parse()
 
 	logFile, err := os.OpenFile(filepath.Join(configDir(), "pclink.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
@@ -643,6 +652,7 @@ func main() {
 		act = newPlatformActions()
 	}
 	app := newApp(act, *port)
+	app.noRelay = *noRelay
 	err = app.Start()
 	if err != nil && stopOldPythonCompanion() {
 		time.Sleep(1500 * time.Millisecond)
