@@ -643,7 +643,12 @@ func main() {
 		act = newPlatformActions()
 	}
 	app := newApp(act, *port)
-	if err := app.Start(); err != nil {
+	err = app.Start()
+	if err != nil && stopOldPythonCompanion() {
+		time.Sleep(1500 * time.Millisecond)
+		err = app.Start()
+	}
+	if err != nil {
 		msg := fmt.Sprintf("PC Link could not start on port %d. Is it already running "+
 			"(check the tray, or quit the older Python version)?\n\n%v", *port, err)
 		log.Print(msg)

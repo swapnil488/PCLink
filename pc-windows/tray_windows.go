@@ -6,13 +6,35 @@ import (
 	_ "embed"
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 	"time"
 
 	"fyne.io/systray"
+	"golang.org/x/sys/windows"
 )
 
 //go:embed icon.ico
 var iconICO []byte
+
+//go:embed setup_windows.ps1
+var setupPS1 []byte
+
+// runWakeSetup runs the Wake-on-LAN / firewall setup script as administrator
+// (Windows shows its normal admin prompt).
+func runWakeSetup() {
+	path := filepath.Join(configDir(), "setup_windows.ps1")
+	if err := os.WriteFile(path, setupPS1, 0o644); err != nil {
+		log.Printf("write setup script: %v", err)
+		return
+	}
+	verb, _ := windows.UTF16PtrFromString("runas")
+	exe, _ := windows.UTF16PtrFromString("powershell.exe")
+	args, _ := windows.UTF16PtrFromString(`-NoProfile -ExecutionPolicy Bypass -File "` + path + `"`)
+	if err := windows.ShellExecute(0, verb, exe, args, nil, windows.SW_SHOWNORMAL); err != nil {
+		log.Printf("wake setup: %v", err)
+	}
+}
 
 const trayAvailable = true
 
@@ -41,6 +63,7 @@ func onTrayReady(a *App) {
 	systray.AddSeparator()
 	mPair := systray.AddMenuItem("Pair a new phone (show PIN)", "")
 	mUnpair := systray.AddMenuItem("Remove all paired phones", "")
+	mWake := systray.AddMenuItem("Set up Wake-on-LAN and firewall (admin)...", "")
 	mAuto := systray.AddMenuItemCheckbox("Start with Windows", "", autostartEnabled())
 	systray.AddSeparator()
 	mQuit := systray.AddMenuItem("Quit", "")
@@ -56,6 +79,8 @@ func onTrayReady(a *App) {
 				a.cfg.RemoveAll()
 				mCount.SetTitle("Paired phones: 0")
 				messageBoxAsync("All phones were removed. Pair again to reconnect.", appName, mbIconInfo)
+			case <-mWake.ClickedCh:
+				runWakeSetup()
 			case <-mAuto.ClickedCh:
 				on := !autostartEnabled()
 				if err := setAutostart(on); err != nil {

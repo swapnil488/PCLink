@@ -21,3 +21,5 @@ func ensureStartMenuShortcut()                         {}
 func runTray(a *App)                                   {}
 func messageBoxSync(text, title string, flags uint32)  { fmt.Fprintln(os.Stderr, title+": "+text) }
 func messageBoxAsync(text, title string, flags uint32) { messageBoxSync(text, title, flags) }
+
+func stopOldPythonCompanion() bool { return false }

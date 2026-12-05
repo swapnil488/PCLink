@@ -109,6 +109,19 @@ func runHidden(name string, args ...string) error {
 	return cmd.Run()
 }
 
+// stopOldPythonCompanion stops the earlier Python version of PC Link
+// (pythonw pclink_server.py) if it is holding the port. Returns true if it tried.
+func stopOldPythonCompanion() bool {
+	ps := "$p=Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*pclink_server.py*' };" +
+		"if($p){$p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; exit 0} else {exit 3}"
+	err := runHidden("powershell", "-NoProfile", "-NonInteractive", "-Command", ps)
+	if err == nil {
+		log.Printf("stopped the old Python version of PC Link")
+		return true
+	}
+	return false
+}
+
 // ensureStartMenuShortcut keeps a "PC Link" Start menu shortcut pointing at this exe,
 // so Windows search finds the app.
 func ensureStartMenuShortcut() {

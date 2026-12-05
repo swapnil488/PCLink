@@ -348,6 +348,16 @@ class WindowsActions(BaseActions):
         class TOKEN_PRIVILEGES(ctypes.Structure):
             _fields_ = [("PrivilegeCount", wt.DWORD), ("Privileges", LUID_AND_ATTRIBUTES * 1)]
 
+        adv, k32 = self.advapi32, self.kernel32
+        adv.OpenProcessToken.argtypes = [wt.HANDLE, wt.DWORD, ctypes.POINTER(wt.HANDLE)]
+        adv.OpenProcessToken.restype = wt.BOOL
+        adv.LookupPrivilegeValueW.argtypes = [wt.LPCWSTR, wt.LPCWSTR, ctypes.POINTER(LUID)]
+        adv.LookupPrivilegeValueW.restype = wt.BOOL
+        adv.AdjustTokenPrivileges.argtypes = [wt.HANDLE, wt.BOOL, ctypes.POINTER(TOKEN_PRIVILEGES),
+                                              wt.DWORD, ctypes.c_void_p, ctypes.c_void_p]
+        adv.AdjustTokenPrivileges.restype = wt.BOOL
+        k32.CloseHandle.argtypes = [wt.HANDLE]
+
         token = wt.HANDLE()
         if not self.advapi32.OpenProcessToken(self.kernel32.GetCurrentProcess(),
                                               0x0020 | 0x0008, ctypes.byref(token)):
