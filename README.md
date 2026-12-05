@@ -1,0 +1,63 @@
+# PC Link
+
+Control your Windows laptop from your Android phone over Wi-Fi: **lock, display off/on, sleep, hibernate, wake up, restart, shut down, sign out**, plus volume and media keys and a live battery/uptime readout.
+
+It has two parts:
+
+| Part | Folder | What it is |
+|---|---|---|
+| Android app | `android/` | Kotlin + Jetpack Compose app. Finds the laptop on your Wi-Fi, pairs with a PIN, sends commands, and sends Wake-on-LAN packets. |
+| Laptop companion | `pc/` | Small Python program in the Windows system tray (`PCLink.exe`). It receives the phone's commands and carries them out. |
+
+## Setup
+
+1. **Laptop:** download `PCLink-Windows.zip` from the latest GitHub release (or the *Actions* run artifacts) and unzip it somewhere permanent, e.g. `E:\PCLink`.
+2. Run **`setup_windows.bat`** once and click *Yes* on the admin prompt. It:
+   - opens the firewall for PC Link (TCP 47821, UDP 47820) on private networks
+   - offers to mark your home Wi-Fi as *Private* (Windows blocks it on *Public* networks)
+   - enables Wake-on-LAN on your network adapters
+   - optionally turns off Fast Startup (only needed to wake the PC from a full shutdown)
+3. Run **`PCLink.exe`**. A laptop icon appears in the tray, and the first time it shows a pairing PIN. It also adds itself to *Start with Windows* (you can switch that off from the tray menu).
+4. **Phone:** install `PCLink.apk`, open it, tap **Scan network**, tap your laptop and enter the PIN.
+
+To pair another phone later, right-click the tray icon and choose **Pair a new phone (show PIN)**.
+
+## What each button does on Windows
+
+| Button | How it is done |
+|---|---|
+| Lock | `LockWorkStation()` |
+| Display off / on | `SC_MONITORPOWER` broadcast / a 1-pixel mouse nudge |
+| Sleep | `SetSuspendState` (S3 sleep). On *Modern Standby* laptops, which have no S3, it turns the display off, which is how Windows enters standby on them. |
+| Hibernate | `shutdown /h` (hibernation must be enabled: `powercfg /h on`) |
+| Shut down / Restart | `shutdown /s` or `/r`, now or after 1 min to 1 hour, optionally forcing apps closed. **Cancel scheduled shutdown** runs `shutdown /a`. |
+| Sign out | `shutdown /l` |
+| Volume / media | Windows media keys |
+| Wake up | The **phone** sends a Wake-on-LAN magic packet to the laptop's network adapters (MACs are learned when pairing). |
+
+## About waking the laptop
+
+Once the laptop is asleep, the companion isn't running, so waking it relies on the network card's Wake-on-LAN support:
+
+- **Ethernet:** most reliable. Wake from sleep works once `setup_windows.ps1` has run. To wake from a full shutdown, also enable *Wake on LAN* in the BIOS and turn off Fast Startup.
+- **Wi-Fi:** depends on the laptop and its Wi-Fi driver. Many laptops can't wake from S3 sleep over Wi-Fi. On Modern Standby laptops Wi-Fi often stays connected during standby, so the packet usually does wake them.
+- The phone must be on the same network as the laptop.
+
+`powercfg /a` (also printed at the end of the setup script) shows which sleep states your laptop supports.
+
+## Security
+
+- Pairing needs the 6-digit PIN shown on the laptop. Pairing is only open for 5 minutes after you ask for a PIN, each PIN works for one phone, and 5 wrong tries close pairing.
+- After pairing, every request is signed with HMAC-SHA256 using a secret that is unique to each phone, plus a timestamp and a one-time nonce. Others on the network can't send commands or replay old ones.
+- Traffic isn't encrypted (plain HTTP on your LAN), so someone watching the network could see *which* buttons you press, but they can't send commands themselves. Only use it on networks you trust.
+- **Forget this PC** in the app (or **Remove all paired phones** in the tray) revokes access.
+
+Settings and the log are in `%APPDATA%\PCLink\`.
+
+## Building
+
+- **GitHub Actions** builds both parts on every push to `main` (download them from the run's *Artifacts*). Pushing a tag like `v1.0.0` publishes a release with `PCLink.apk` and `PCLink-Windows.zip`.
+- **Android Studio:** open the `android/` folder and run. The project's signing key (`app/pclink.keystore`) is used for both debug and release, so locally built and CI-built APKs can update each other.
+- **Companion from source:** `pc/run_from_source.bat` (needs Python 3.9+), or `python pclink_server.py --console --dry-run` to try it without actually running any commands.
+
+Ports: TCP **47821** (commands), UDP **47820** (discovery).

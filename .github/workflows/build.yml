@@ -1,0 +1,80 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk PCLink.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PCLink-android
+          path: android/PCLink.apk
+
+  windows:
+    name: Windows companion
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: pc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r requirements.txt pyinstaller
+      - name: Test API and Windows calls
+        run: python tests/test_api.py
+      - name: Build PCLink.exe
+        run: |
+          python -c "import pclink_server as s; s.make_icon_image().save('pclink.ico', sizes=[(16,16),(32,32),(48,48),(64,64)])"
+          pyinstaller --noconfirm --onefile --windowed --name PCLink --icon pclink.ico --hidden-import pystray._win32 pclink_server.py
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force PCLink-Windows | Out-Null
+          Copy-Item dist/PCLink.exe, setup_windows.bat, setup_windows.ps1 PCLink-Windows/
+          Compress-Archive -Path PCLink-Windows/* -DestinationPath PCLink-Windows.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PCLink-windows
+          path: pc/PCLink-Windows.zip
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/PCLink.apk
+            dist/PCLink-Windows.zip

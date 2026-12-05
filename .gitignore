@@ -1,0 +1,18 @@
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/*.iml
+android/captures/
+android/.kotlin/
+*.apk
+# Python / PyInstaller
+__pycache__/
+pc/build/
+pc/dist/
+pc/*.spec
+pc/*.ico
+pc/PCLink-Windows/
+pc/PCLink-Windows.zip

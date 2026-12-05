@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Laptop with a power symbol, drawn inside the 66dp adaptive-icon safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- screen -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,34h40a4,4 0,0 1,4 4v26h-48v-26a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#1E40AF"
+        android:pathData="M35,39h38v22h-38z" />
+    <!-- base -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,66h60v3a4,4 0,0 1,-4 4h-52a4,4 0,0 1,-4 -4z" />
+    <!-- power symbol -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M48.3,45.2A7,7 0,1 0,59.7 45.2" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M54,42v8" />
+</vector>
