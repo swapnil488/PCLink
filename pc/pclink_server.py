@@ -681,6 +681,25 @@ def set_autostart(enabled: bool):
                 pass
 
 
+def ensure_start_menu_shortcut():
+    """When running as PCLink.exe, keep a 'PC Link' Start menu shortcut pointing at it."""
+    if not getattr(sys, "frozen", False):
+        return
+    exe = sys.executable.replace("'", "''")
+    ps = (
+        "$p=[Environment]::GetFolderPath('Programs')+'\\PC Link.lnk';"
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($p);"
+        f"$s.TargetPath='{exe}';$s.WorkingDirectory=[IO.Path]::GetDirectoryName('{exe}');"
+        f"$s.IconLocation='{exe},0';$s.Description='Control this laptop from your phone';$s.Save()"
+    )
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+                       timeout=60, creationflags=CREATE_NO_WINDOW, check=False)
+        log.info("Start menu shortcut updated: %s", sys.executable)
+    except Exception:
+        log.exception("Could not create Start menu shortcut")
+
+
 def message_box(text: str, title: str = APP_NAME, icon: int = 0x40):
     """Non-blocking, topmost Windows message box."""
     def show():
@@ -792,6 +811,12 @@ def main():
         sys.exit(1)
 
     if IS_WINDOWS and not args.console:
+        threading.Thread(target=ensure_start_menu_shortcut, daemon=True).start()
+        try:
+            if autostart_enabled():
+                set_autostart(True)   # keep the path current if the exe was moved
+        except OSError:
+            pass
         if not app.config.data.get("autostart_initialized"):
             try:
                 set_autostart(True)   # first run only: start with Windows by default
