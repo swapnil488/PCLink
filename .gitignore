@@ -19,3 +19,4 @@ pc/PCLink-Windows.zip
 *.exe
 !downloads/*.apk
 !downloads/*.exe
+*.dll

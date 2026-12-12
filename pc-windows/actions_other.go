@@ -23,3 +23,10 @@ func messageBoxSync(text, title string, flags uint32)  { fmt.Fprintln(os.Stderr,
 func messageBoxAsync(text, title string, flags uint32) { messageBoxSync(text, title, flags) }
 
 func stopOldPythonCompanion() bool { return false }
+
+func unlockInstalled() bool                         { return false }
+func handleAdminFlags(install, uninstall bool) bool { return false }
+func (a *App) unlockConfigured() bool               { return false }
+func (a *App) unlock(viaRelay bool) (string, error) {
+	return "", fmt.Errorf("Phone unlock is only available on Windows.")
+}

@@ -275,10 +275,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun showMessage(text: String) {
+        messages.tryEmit(text)
+    }
+
     private fun doneMessage(action: String, delaySec: Int, reply: String): String {
         val whenText = if (delaySec > 0) " in ${formatDelay(delaySec)}" else ""
         return when (action) {
             "lock" -> "PC locked"
+            "unlock" -> "Unlocking the PC"
             "display_off" -> "Display turned off"
             "display_on" -> "Display turned on"
             "sleep" -> "PC is going to sleep"

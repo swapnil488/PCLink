@@ -65,6 +65,17 @@ func onTrayReady(a *App) {
 	systray.AddSeparator()
 	mPair := systray.AddMenuItem("Pair a new phone (show PIN)", "")
 	mUnpair := systray.AddMenuItem("Remove all paired phones", "")
+	systray.AddSeparator()
+	unlockTitle := func() string {
+		if a.unlockConfigured() && unlockInstalled() {
+			return "Phone unlock: on (set up again...)"
+		}
+		return "Set up phone unlock..."
+	}
+	mUnlock := systray.AddMenuItem(unlockTitle(), "")
+	mUnlockRemove := systray.AddMenuItem("Remove phone unlock", "")
+	mUnlockRemote := systray.AddMenuItemCheckbox("Allow unlock over the internet", "", a.allowRemoteUnlock())
+	systray.AddSeparator()
 	mWake := systray.AddMenuItem("Set up Wake-on-LAN and firewall (admin)...", "")
 	mAuto := systray.AddMenuItemCheckbox("Start with Windows", "", autostartEnabled())
 	systray.AddSeparator()
@@ -81,6 +92,28 @@ func onTrayReady(a *App) {
 				a.cfg.RemoveAll()
 				mCount.SetTitle("Paired phones: 0")
 				messageBoxAsync("All phones were removed. Pair again to reconnect.", appName, mbIconInfo)
+			case <-mUnlock.ClickedCh:
+				go func() {
+					a.setupUnlock()
+					mUnlock.SetTitle(unlockTitle())
+				}()
+			case <-mUnlockRemove.ClickedCh:
+				go func() {
+					a.removeUnlock()
+					mUnlock.SetTitle(unlockTitle())
+				}()
+			case <-mUnlockRemote.ClickedCh:
+				on := !a.allowRemoteUnlock()
+				if on && !messageBoxYesNo("Allow unlocking this PC from anywhere over the internet?\n\n"+
+					"Anyone who is near this PC when you unlock it remotely could use it.", appName) {
+					break
+				}
+				a.setAllowRemoteUnlock(on)
+				if on {
+					mUnlockRemote.Check()
+				} else {
+					mUnlockRemote.Uncheck()
+				}
 			case <-mWake.ClickedCh:
 				runWakeSetup()
 			case <-mAuto.ClickedCh:

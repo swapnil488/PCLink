@@ -35,7 +35,7 @@ import (
 
 const (
 	appName         = "PC Link"
-	appVersion      = "1.2.0"
+	appVersion      = "1.3.0"
 	defaultHTTPPort = 47821
 	discoveryMagic  = "PCLINK_DISCOVER"
 	pairingWindow   = 5 * time.Minute
@@ -50,7 +50,7 @@ var discoveryPort = 47820
 var actionsList = []string{
 	"lock", "display_off", "display_on", "sleep", "hibernate",
 	"shutdown", "restart", "logoff", "cancel_shutdown",
-	"vol_up", "vol_down", "mute", "play_pause", "next", "prev",
+	"vol_up", "vol_down", "mute", "play_pause", "next", "prev", "unlock",
 }
 
 // Actions that make the PC unreachable: reply first, then run.
@@ -143,6 +143,13 @@ type Config struct {
 	Devices              map[string]*Device `json:"devices"`
 	AutostartInitialized bool               `json:"autostart_initialized"`
 	RelayURL             string             `json:"relay_url,omitempty"`
+	Unlock               *UnlockConfig      `json:"unlock,omitempty"`
+}
+
+// UnlockConfig: phone unlock settings. Secret is DPAPI-encrypted (Windows only).
+type UnlockConfig struct {
+	Secret      string `json:"secret,omitempty"`
+	AllowRemote bool   `json:"allow_remote"`
 }
 
 func loadConfig() *Config {
@@ -414,6 +421,7 @@ func (a *App) status() map[string]any {
 		"macs":      a.act.MACs(),
 		"actions":   actionsList,
 		"relay_url": a.relayBase(),
+		"unlock":    a.unlockConfigured() && unlockInstalled(),
 	}
 }
 
@@ -538,7 +546,17 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		delay, force := asInt(req["delay"]), asBool(req["force"])
-		log.Printf("%s requested %s (delay=%d force=%v)", dev.Name, action, delay, force)
+		viaRelay := r.RemoteAddr == "relay:0"
+		log.Printf("%s requested %s (delay=%d force=%v relay=%v)", dev.Name, action, delay, force, viaRelay)
+		if action == "unlock" {
+			msg, err := a.unlock(viaRelay)
+			if err != nil {
+				errJSON(w, 400, err.Error())
+				return
+			}
+			writeJSON(w, 200, map[string]any{"ok": true, "message": msg})
+			return
+		}
 		if deferredActions[action] {
 			time.AfterFunc(600*time.Millisecond, func() {
 				if _, err := a.act.Run(action, delay, force); err != nil {
@@ -627,6 +645,8 @@ func main() {
 	dryRun := flag.Bool("dry-run", false, "log actions instead of running them")
 	autostart := flag.String("autostart", "", "on/off: start with Windows")
 	noRelay := flag.Bool("no-relay", false, "disable access over the internet")
+	installUnlockFlag := flag.Bool("install-unlock", false, "install the lock screen tile (admin)")
+	uninstallUnlockFlag := flag.Bool("uninstall-unlock", false, "remove the lock screen tile (admin)")
 	flag.Parse()
 
 	logFile, err := os.OpenFile(filepath.Join(configDir(), "pclink.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
@@ -636,6 +656,10 @@ func main() {
 		} else {
 			log.SetOutput(logFile)
 		}
+	}
+
+	if handleAdminFlags(*installUnlockFlag, *uninstallUnlockFlag) {
+		return
 	}
 
 	if *autostart != "" {

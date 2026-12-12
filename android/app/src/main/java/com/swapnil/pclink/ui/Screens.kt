@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.DesktopAccessDisabled
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Laptop
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -78,6 +79,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -282,6 +285,7 @@ private data class Act(val id: String, val label: String, val icon: ImageVector)
 
 private val POWER_ACTIONS = listOf(
     Act("lock", "Lock", Icons.Filled.Lock),
+    Act("unlock", "Unlock", Icons.Filled.LockOpen),
     Act("display_off", "Display off", Icons.Filled.DesktopAccessDisabled),
     Act("display_on", "Display on", Icons.Filled.DesktopWindows),
     Act("sleep", "Sleep", Icons.Filled.Bedtime),
@@ -306,6 +310,8 @@ private fun ControlScreen(vm: AppViewModel, device: PcDevice, snackbar: Snackbar
     var confirmAction by remember { mutableStateOf<String?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var confirmForget by remember { mutableStateOf(false) }
+
+    val activity = LocalContext.current as? FragmentActivity
 
     LifecycleResumeEffect(device.pcId) {
         vm.startPolling()
@@ -374,6 +380,16 @@ private fun ControlScreen(vm: AppViewModel, device: PcDevice, snackbar: Snackbar
                 when (a.id) {
                     "shutdown", "restart", "logoff" -> confirmAction = a.id
                     "wake" -> vm.wake()
+                    "unlock" -> if (activity == null) {
+                        vm.showMessage("Unlock isn't available on this phone.")
+                    } else {
+                        Auth.confirm(
+                            activity,
+                            title = "Unlock ${device.name}",
+                            onSuccess = { vm.send("unlock") },
+                            onError = { vm.showMessage(it) },
+                        )
+                    }
                     else -> vm.send(a.id)
                 }
             }

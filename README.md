@@ -7,7 +7,7 @@ It has two parts:
 | Part | Folder | What it is |
 |---|---|---|
 | Android app | `android/` | Kotlin + Jetpack Compose app. Finds the laptop on your Wi-Fi, pairs with a PIN, sends commands, and sends Wake-on-LAN packets. |
-| Laptop companion | `pc-windows/` | `PCLink.exe` (Go, no install needed) that sits in the Windows system tray, receives the phone's commands and carries them out. It adds a **PC Link** Start menu entry and starts with Windows. |
+| Laptop companion | `pc-windows/` (build with `pc-windows/build.sh`) | `PCLink.exe` (Go, no install needed) that sits in the Windows system tray, receives the phone's commands and carries them out. It adds a **PC Link** Start menu entry and starts with Windows. |
 | Python companion | `pc/` | Same companion in Python (reference/dev version, plus `setup_windows.ps1`). |
 
 ## Download
@@ -36,6 +36,21 @@ At home the phone talks to the laptop directly over Wi-Fi. When they're on diffe
 - ntfy.sh's free tier allows about **250 messages per day** per network. Each button press or status check over the internet uses one, so the app refreshes the status every 1–2 minutes over the internet (every 3 s at home). Tap ⟳ to refresh right away.
 - **Wake up doesn't work over the internet**: a sleeping laptop isn't connected to anything, and Wake-on-LAN packets only travel on the local network. Waking it remotely needs a small always-on device at home (e.g. an ESP32) that forwards the wake signal.
 - To use your own ntfy server instead, add `"relay_url": "https://your-server"` to `%APPDATA%\PCLink\config.json`; the phone picks it up automatically.
+
+## Unlock with your phone (fingerprint / face / phone PIN)
+
+**Unlock** in the app signs you in on the laptop's lock screen after you confirm on the phone with your fingerprint, face or the phone's PIN/pattern/password.
+
+Set it up once on the laptop: right-click the PC Link tray icon, choose **Set up phone unlock…**, enter your Windows password (your Microsoft account password if you sign in with one, not your Windows PIN), then click **Yes** on the admin prompt. That adds a small **PC Link** tile to the lock screen.
+
+How it stays safe:
+- The Windows password is stored encrypted with Windows DPAPI, so only your Windows account can decrypt it. It never leaves the laptop: the phone only sends a signed "unlock" request.
+- The phone asks for your fingerprint, face or phone PIN every time you tap Unlock.
+- `PCLink.exe` only hands the password to the real lock screen: the local pipe it uses has to belong to SYSTEM, and only local programs can connect to it. Windows then checks the password as usual.
+- By default unlocking only works on the same network (so you're near the laptop). **Allow unlock over the internet** in the tray menu turns on remote unlocking.
+- Your normal password and PIN sign-in options stay on the lock screen. **Remove phone unlock** in the tray deletes the saved password and the tile.
+
+The tile is a Windows credential provider (`pc-windows/cp/pclinkcp.c`). It only handles unlocking a locked session: after a restart or sign-out you still sign in normally, because PC Link isn't running yet.
 
 ## What each button does on Windows
 

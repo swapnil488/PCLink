@@ -42,11 +42,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.24"
-      - name: Test (Linux build, dry run)
-        run: go vet ./... && GOOS=windows go vet ./...
-      - name: Build PCLink.exe
+      - name: Install mingw-w64 (for the lock screen tile DLL)
+        run: sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-x86-64
+      - name: Build PCLinkCP.dll and PCLink.exe
         run: |
-          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w" -o PCLink.exe .
+          ./build.sh
+          go vet ./... && GOOS=windows go vet ./...
           mkdir -p PCLink-Windows
           cp PCLink.exe ../pc/setup_windows.bat ../pc/setup_windows.ps1 PCLink-Windows/
           cd PCLink-Windows && zip -r ../PCLink-Windows.zip .

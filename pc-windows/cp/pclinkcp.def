@@ -1,0 +1,4 @@
+LIBRARY PCLinkCP
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE
